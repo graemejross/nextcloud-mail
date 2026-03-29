@@ -501,9 +501,12 @@ export default function mainStoreActions() {
 						if (reply.followUp) {
 							to = reply.data.to
 						}
+						const replyAliasId = this.findAliasIdForReply(reply.data)
+
 						this.startComposerSessionMutation({
 							data: {
 								accountId: reply.data.accountId,
+								aliasId: replyAliasId,
 								to,
 								cc: [],
 								subject: buildReplySubject(reply.data.subject),
@@ -522,9 +525,12 @@ export default function mainStoreActions() {
 							email: account.emailAddress,
 							label: account.name,
 						}, original.replyTo)
+						const replyAllAliasId = this.findAliasIdForReply(reply.data)
+
 						this.startComposerSessionMutation({
 							data: {
 								accountId: reply.data.accountId,
+								aliasId: replyAllAliasId,
 								to: recipients.to,
 								cc: recipients.cc,
 								subject: buildReplySubject(reply.data.subject),
@@ -2364,6 +2370,25 @@ export default function mainStoreActions() {
 		},
 		getPreference(key, def) {
 			return defaultTo(def, this.preferences[key])
+		},
+		findAliasIdForReply(envelope) {
+			const account = this.getAccount(envelope.accountId)
+			if (!account || !account.aliases || account.aliases.length === 0) {
+				return null
+			}
+
+			const recipientAddresses = [
+				...(envelope.to || []),
+				...(envelope.cc || []),
+			].map((addr) => addr.email?.toLowerCase())
+
+			for (const alias of account.aliases) {
+				if (recipientAddresses.includes(alias.alias?.toLowerCase())) {
+					return alias.id
+				}
+			}
+
+			return null
 		},
 		getAccount(id) {
 			return this.accountsUnmapped[id]
